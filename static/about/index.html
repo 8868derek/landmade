@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#03040e">
+  <title>关于我们 · LANDMADE</title>
+  <link rel="stylesheet" href="style.css?v=2" data-about-warm>
+  <link rel="preload" href="assets/logo.png" as="image" data-about-warm>
+  <link rel="preload" href="assets/gaze60/sequence.json?v=2" as="fetch" crossorigin media="(any-hover: hover) and (prefers-reduced-motion: no-preference)" data-about-warm>
+  <link rel="preload" href="assets/gaze60/starter.webp?v=2" as="image" media="(any-hover: hover) and (prefers-reduced-motion: no-preference)" data-about-warm>
+  <script type="module" src="app.js?v=3" data-about-warm></script>
+</head>
+<body>
+  <main class="about" id="about" data-section="brand">
+    <div class="artwork" aria-hidden="true">
+      <img class="space" src="assets/earth-dark.webp" alt="" data-about-warm>
+      <img class="sunrise" src="assets/earth-bright.webp" alt="" data-about-warm>
+      <img class="poster" src="assets/pose-1.jpg" alt="" data-about-warm>
+      <canvas id="character" width="1672" height="941"></canvas>
+    </div>
+    <header class="header">
+      <a class="logo" href="/#/" aria-label="蓝箭造办 LANDMADE 首页"></a>
+      <a class="back" href="/#/">返回主页</a>
+    </header>
+    <div class="content">
+      <h1 class="sr-only">关于我们</h1>
+      <section>
+        <h2><button class="section-title" type="button" data-section="brand" aria-expanded="true" aria-controls="brand-content">品牌介绍</button></h2>
+        <div id="brand-content" class="panel">
+          <div class="panel-body">
+            <p class="translation" lang="en">Brand Introduction</p>
+            <div class="description"></div>
+          </div>
+        </div>
+      </section>
+      <section class="assets">
+        <h2><button class="section-title" type="button" data-section="assets" aria-expanded="false" aria-controls="assets-content">独家资产</button></h2>
+        <div id="assets-content" class="panel" inert>
+          <div class="panel-body">
+            <p class="translation" lang="en">Exclusive Assets</p>
+            <ul class="asset-list"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -27,17 +27,22 @@ const opt=(value,label,current)=>`<option value="${E(value)}" ${value===current?
 const notice=(msg)=>{const t=document.querySelector('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(notice.timer);notice.timer=setTimeout(()=>t.classList.remove('show'),3200)};
 async function api(path,data){const r=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Landmade':'local'},body:JSON.stringify(data)});let out;try{out=await r.json()}catch{throw Error('本地服务没有响应，请确认启动窗口仍在运行')}if(!r.ok)throw Object.assign(Error(out.error||'操作失败'),{status:r.status});return out}
 async function save(next){const out=await api('/api/state',next);next._revision=out.revision;state=out.state||next;dirty=false;localStorage.setItem('landmade-catalog-update',Date.now()+'-'+Math.random())}
-function nav(active='__home',overlay=false){return `<header class="site-header ${overlay?'overlay':''}"><a class="brand" href="#/" aria-label="LANDMADE 首页"><img src="/assets/logo.png" alt="蓝箭造办 LANDMADE"></a><nav class="nav" aria-label="产品分类"><a class="${active==='__home'?'active':''}" href="#/" aria-label="INDEX 首页"><span class="nav-en" aria-hidden="true">INDEX</span><span class="nav-zh" aria-hidden="true">首页</span></a>${state.categories.map(c=>`<a class="${c.id===active?'active':''}" href="#/category/${encodeURIComponent(c.id)}" aria-label="${E(c.en)} ${E(c.zh)}"><span class="nav-en" aria-hidden="true">${E(c.en)}</span><span class="nav-zh" aria-hidden="true">${E(c.zh)}</span></a>`).join('')}${internalNav(active)}</nav></header>`}
-function internalNav(active){
- if(internalUnlocked()){
-  const exit=stageIcon('<path d="M7 2H3v12h4m3-10 4 4-4 4m-4-4h8"/>');
-  return `<button type="button" class="internal-entry is-unlocked" data-internal-exit>${exit}<span class="internal-entry-label">退出内部浏览</span></button>`;
- }
- const lock=stageIcon('<rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2m-3 3v1"/>');
- const current=active==='__internal';
- return `<a class="internal-entry${current?' is-current':''}" href="#/internal" ${current?'aria-current="page"':''}>${lock}<span class="internal-entry-label">内部浏览</span></a>`;
+function nav(active='__home',overlay=false){return `<header class="site-header ${overlay?'overlay':''}"><a class="brand" href="#/" aria-label="LANDMADE 首页"><img src="/assets/logo.png" alt="蓝箭造办 LANDMADE"></a><nav class="nav" aria-label="主导航"><a class="${active==='__home'?'active':''}" href="#/" aria-label="INDEX 首页"><span class="nav-en" aria-hidden="true">INDEX</span><span class="nav-zh" aria-hidden="true">首页</span></a>${state.categories.map(c=>`<a class="${c.id===active?'active':''}" href="#/category/${encodeURIComponent(c.id)}" aria-label="${E(c.en)} ${E(c.zh)}"><span class="nav-en" aria-hidden="true">${E(c.en)}</span><span class="nav-zh" aria-hidden="true">${E(c.zh)}</span></a>`).join('')}<a href="/about/">关于我们</a></nav></header>`}
+function footer(){
+ const arrow='<span class="footer-arrow" aria-hidden="true">↗</span>';
+ const internal=internalUnlocked()
+  ? `<button type="button" class="footer-entry" data-internal-exit>退出内部浏览${arrow}</button>`
+  : `<a class="footer-entry" href="#/internal">内部浏览${arrow}</a>`;
+ return `<footer class="site-footer">
+  <a href="#/" aria-label="首页"><img src="/assets/logo.png" alt="LANDMADE"></a>
+  <div class="right"><span>Objects for everyday living.</span>
+   <div class="footer-access">
+    ${internal}<span class="footer-divider" aria-hidden="true"></span>
+    <a class="footer-entry" href="#/admin/products">后台管理${arrow}</a>
+   </div>
+  </div>
+ </footer>`;
 }
-function footer(){return `<footer class="site-footer"><a href="#/" aria-label="首页"><img src="/assets/logo.png" alt="LANDMADE"></a><div class="right"><span>Objects for everyday living.</span><a class="admin-link" href="#/admin/products">后台管理 ↗</a></div></footer>`}
 const imageStages={design:{label:'设计完成',icon:'<path d="M3 13l1-4 7-7 3 3-7 7-4 1zM9 4l3 3"/>'},making:{label:'制作中',icon:'<circle cx="8" cy="8" r="6"/><path d="M8 4v4l3 2"/>'},listed:{label:'已上架',icon:'<circle cx="8" cy="8" r="6"/><path d="M5 8l2 2 4-4"/>'}};
 function imageStage(p,src){
  const stage=p.imageStatuses?.[src];
@@ -292,7 +297,7 @@ viewer.addEventListener('keydown',event=>{
   viewer.querySelector('.viewer-thumbs .active')?.focus({preventScroll:true});
  }
 });
-function adminShell(tab,body){app.innerHTML=`<div class="admin"><header class="admin-bar"><div style="display:flex;align-items:center"><a href="#/"><img src="/assets/logo.png" alt="LANDMADE"></a><strong>本地管理</strong></div><div style="display:flex;align-items:center;gap:20px"><a class="text-link" href="#/" target="_blank" rel="noopener">查看前台 ↗</a><button class="btn small" id="admin-logout">退出登录</button></div></header><div class="admin-layout"><nav class="sidebar"><a class="${tab==='home'?'active':''}" href="#/admin/home">首页管理</a><a class="${tab==='channels'?'active':''}" href="#/admin/channels">二级页面管理</a><a class="${tab==='products'?'active':''}" href="#/admin/products">产品图片管理</a><a class="${tab==='backup'?'active':''} sidebar-secondary" href="#/admin/backup">备份与恢复</a><a class="${tab==='internal'?'active':''}" href="#/admin/internal">内部浏览设置</a><a class="${tab==='password'?'active':''}" href="#/admin/password">修改密码</a></nav><main class="admin-main">${body}</main></div></div>`;document.querySelector('#admin-logout').onclick=()=>safe(async()=>{if(dirty&&!confirm('还有未保存的修改，确定退出登录？'))return;await api('/api/auth/logout',{});dirty=false;route()})}
+function adminShell(tab,body){app.innerHTML=`<div class="admin"><header class="admin-bar"><div style="display:flex;align-items:center"><a href="#/"><img src="/assets/logo.png" alt="LANDMADE"></a><strong>本地管理</strong></div><div style="display:flex;align-items:center;gap:20px"><a class="text-link" href="#/" target="_blank" rel="noopener">查看前台 ↗</a><button class="btn small" id="admin-logout">退出登录</button></div></header><div class="admin-layout"><nav class="sidebar"><a class="${tab==='home'?'active':''}" href="#/admin/home">首页管理</a><a class="${tab==='channels'?'active':''}" href="#/admin/channels">二级页面管理</a><a class="${tab==='about'?'active':''}" href="#/admin/about">关于我们管理</a><a class="${tab==='products'?'active':''}" href="#/admin/products">产品图片管理</a><a class="${tab==='backup'?'active':''} sidebar-secondary" href="#/admin/backup">备份与恢复</a><a class="${tab==='internal'?'active':''}" href="#/admin/internal">内部浏览设置</a><a class="${tab==='password'?'active':''}" href="#/admin/password">修改密码</a></nav><main class="admin-main">${body}</main></div></div>`;document.querySelector('#admin-logout').onclick=()=>safe(async()=>{if(dirty&&!confirm('还有未保存的修改，确定退出登录？'))return;await api('/api/auth/logout',{});dirty=false;route()})}
 function adminProducts(){adminShell('products',`<div class="admin-title"><div><h1>产品图片管理</h1><p class="muted">每个产品一组素材：名称 → 频道与标签 → 图片／视频 → 保存。</p></div><a class="btn primary" href="#/admin/edit/new">＋ 上传新产品</a></div><div class="toolbar"><input class="control" id="product-query" placeholder="搜索产品名称"><select class="control" id="product-cat" style="width:160px"><option value="">所有分类</option>${state.categories.map(c=>opt(c.id,c.zh,'')).join('')}</select><select class="control" id="product-status" style="width:130px"><option value="">全部状态</option><option value="live">已上架</option><option value="draft">已下架</option></select></div><div id="admin-list"></div>`);
  const render=()=>{const q=document.querySelector('#product-query').value.toLowerCase(),cat=document.querySelector('#product-cat').value,status=document.querySelector('#product-status').value;const list=[...state.products].sort((a,b)=>b.created-a.created).filter(p=>(p.en+' '+p.zh).toLowerCase().includes(q)&&(!cat||inCategory(p,cat))&&(!status||(status==='live')===p.published));document.querySelector('#admin-list').innerHTML=list.length?`<table class="admin-table"><thead><tr><th>产品 / ${list.length}</th><th>分类</th><th>状态</th><th>操作</th></tr></thead><tbody>${list.map(p=>`<tr><td><a class="product-cell" href="#/admin/edit/${E(p.id)}">${media(image(p),`alt=""`)}<span>${E(p.zh||p.en)}<small>${E(p.en)} · ${p.images.length} 个素材${p.demo?' · 示例':''}</small></span></a></td><td>${E(productCategories(p).map(id=>catBy(id)?.zh).join(" / "))}</td><td><span class="status ${p.published?'live':''}">${p.published?'已上架':'已下架'}</span></td><td><div class="row-actions"><a class="btn small" href="#/admin/edit/${E(p.id)}">编辑</a><button class="btn small" data-publish="${E(p.id)}">${p.published?'下架':'上架'}</button><button class="btn small danger" data-delete="${E(p.id)}">删除</button></div></td></tr>`).join('')}</tbody></table>`:empty('没有符合条件的产品');document.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>safe(async()=>{const next=clone(state),p=next.products.find(p=>p.id===b.dataset.publish);p.published=!p.published;if(p.published)p.created=Date.now();await save(next);render();notice(p.published?'产品已上架':'产品已下架')}));document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>safe(async()=>{const p=productBy(b.dataset.delete);if(!confirm(`删除「${p.zh||p.en}」及其组图？\n建议先下载备份。此操作会从展示中移除产品。`))return;const next=clone(state);next.products=next.products.filter(x=>x.id!==p.id);next.settings.slides=next.settings.slides.filter(s=>s.product!==p.id);next.categories.forEach(c=>{if(c.heroProduct===p.id){c.heroProduct='';c.hero=''}});await save(next);render();notice('产品已删除')}))};render();document.querySelectorAll('#product-query,#product-cat,#product-status').forEach(el=>el.addEventListener(el.tagName==='INPUT'?'input':'change',render))}
 async function safe(fn){try{await fn()}catch(e){notice(e.message);console.error(e)}}
@@ -347,6 +352,70 @@ function drawHomeManager(){adminShell('home',`<div class="admin-title"><div><h1>
  document.querySelectorAll('[data-slide][data-key]').forEach(el=>el.oninput=()=>{settingsDraft.settings.slides[Number(el.dataset.slide)][el.dataset.key]=el.value;dirty=true});document.querySelectorAll('[data-slide-move]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.slideMove),to=i+Number(b.dataset.step);[settingsDraft.settings.slides[i],settingsDraft.settings.slides[to]]=[settingsDraft.settings.slides[to],settingsDraft.settings.slides[i]];dirty=true;drawHomeManager()});document.querySelectorAll('[data-slide-remove]').forEach(b=>b.onclick=()=>{settingsDraft.settings.slides.splice(Number(b.dataset.slideRemove),1);dirty=true;drawHomeManager()});
  document.querySelectorAll('[data-home-product]').forEach(b=>b.onclick=()=>{const p=settingsDraft.products.find(p=>p.id===b.dataset.homeProduct);settingsDraft.settings.slides.push({image:p.banner||p.hero||image(p),product:p.id,title:'',subtitle:'',imageMode:'product'});dirty=true;drawHomeManager()});document.querySelector('#home-product-search').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('[data-home-product]').forEach(b=>{if(b.dataset.searchName)b.hidden=!b.dataset.searchName.includes(q)})};
  document.querySelectorAll('[data-home-upload]').forEach(el=>el.onchange=()=>safe(async()=>{if(!el.files.length)return;await managerUpload(el,src=>{const slide=settingsDraft.settings.slides[Number(el.dataset.homeUpload)];slide.image=src;const p=settingsDraft.products.find(p=>p.id===slide.product);slide.imageMode='product';if(p){p.banner=src;p.bannerSource='custom'}},drawHomeManager)}));bindManagerSave('首页设置已保存');
+}
+async function adminAbout(version){
+ const content=state.settings.about||await api('/api/about');
+ if(version!==routeVersion)return;
+ const fields=(prefix,section)=>`<div class="about-admin-names">
+  <label class="field">频道名称<input name="${prefix}Title" value="${E(section.title)}" maxlength="40" required></label>
+  <label class="field">英文副标题<input name="${prefix}Subtitle" value="${E(section.subtitle)}" maxlength="80"></label>
+ </div>`;
+ const itemRow=(item={})=>`<div class="about-admin-item" data-about-item>
+  <label class="field">条目名称<input data-about-name value="${E(item.title)}" maxlength="40" required></label>
+  <label class="field">说明<textarea data-about-description rows="2" maxlength="1000" required>${E(item.description)}</textarea></label>
+  <button type="button" class="btn small danger" data-about-remove>移除</button>
+ </div>`;
+ adminShell('about',`<div class="admin-title"><div><h1>关于我们管理</h1><p class="muted">编辑关于我们页的频道名称、品牌文案和独家资产条目。</p></div><a class="btn" href="/about/" target="_blank" rel="noopener">预览关于我们 ↗</a></div>
+ <form id="about-admin-form">
+  <fieldset class="about-admin-fields">
+   <section class="panel"><h2>品牌介绍</h2>${fields('brand',content.brand)}
+    <label class="field">介绍正文<textarea name="brandParagraphs" rows="7" maxlength="45500">${E(content.brand.paragraphs.join('\n\n'))}</textarea></label>
+    <p class="muted">用空行分隔段落。可直接在末尾添加新段落。</p>
+   </section>
+   <section class="panel"><h2>独家资产</h2>${fields('assets',content.assets)}
+    <div id="about-admin-items">${content.assets.items.map(itemRow).join('')}</div>
+    <button type="button" class="btn" id="about-add-item">新增资产条目</button>
+   </section>
+   <section class="panel"><button class="btn primary" type="submit">保存关于我们</button> <span id="about-save-status" class="muted" role="status"></span></section>
+  </fieldset>
+ </form>`);
+ const form=document.querySelector('#about-admin-form'), list=form.querySelector('#about-admin-items');
+ const status=form.querySelector('#about-save-status');
+ const changed=()=>{dirty=true;status.textContent='有未保存的修改'};
+ form.oninput=changed;
+ form.querySelector('#about-add-item').onclick=()=>{
+  if(list.children.length>=50)return notice('最多可以添加 50 个资产条目');
+  list.insertAdjacentHTML('beforeend',itemRow());
+  list.lastElementChild.querySelector('input').focus();
+  changed();
+ };
+ list.onclick=event=>{
+  const remove=event.target.closest('[data-about-remove]');
+  if(!remove)return;
+  remove.closest('[data-about-item]').remove();
+  changed();
+ };
+ form.onsubmit=event=>{
+  event.preventDefault();
+  safe(async()=>{
+   const values=new FormData(form);
+   const next=clone(state);
+   next.settings.about={
+    brand:{title:values.get('brandTitle').trim(),subtitle:values.get('brandSubtitle').trim(),paragraphs:values.get('brandParagraphs').split(/\n[ \t]*\n+/).map(v=>v.trim()).filter(Boolean)},
+    assets:{title:values.get('assetsTitle').trim(),subtitle:values.get('assetsSubtitle').trim(),items:[...list.children].map(row=>({
+     title:row.querySelector('[data-about-name]').value.trim(),
+     description:row.querySelector('[data-about-description]').value.trim(),
+    }))},
+   };
+   const controls=form.querySelector('fieldset');
+   controls.disabled=true;
+   try{
+    await save(next);
+    status.textContent='已保存';
+    notice('关于我们已更新');
+   }finally{controls.disabled=false}
+  });
+ };
 }
 function adminChannels(){settingsDraft=clone(state);dirty=false;adminChannelId=state.categories.some(c=>c.id===adminChannelId)?adminChannelId:state.categories[0].id;drawChannelManager()}
 function drawChannelManager(){const c=settingsDraft.categories.find(c=>c.id===adminChannelId),p=channelProduct(c,settingsDraft),pic=channelBanner(c,p,settingsDraft);adminShell('channels',`<div class="admin-title"><div><h1>二级页面管理</h1><p class="muted">导航点击频道后，直接进入二级页：顶部大图＋产品瀑布流。没有图上文案和“最新上架”板块。</p></div><a class="btn" href="#/category/${E(c.id)}">预览此频道 ↗</a></div><div class="manager-tabs">${settingsDraft.categories.map(cat=>`<button class="${cat.id===c.id?'active':''}" data-channel-tab="${E(cat.id)}">${E(cat.zh)}</button>`).join('')}</div><section class="panel"><div class="manager-row-title"><h2>${E(c.zh)} · 频道大图</h2><button type="button" class="btn danger" id="channel-banner-remove" ${pic?'':'disabled'}>撤下频道页展示图</button></div><p class="muted">${pic?'当前频道顶部展示大图。撤下后只隐藏这张大图，频道产品照常展示；原图片保留，可重新选择。':'当前频道未展示顶部大图。选择图片或产品后，可重新展示。'} 修改后点击底部「保存二级页面设置」。</p>${pic?media(pic,`class="channel-manager-banner" alt="${E(c.zh)}频道大图预览"`):'<div class="empty">频道顶部大图未展示<small>下方产品瀑布流正常显示</small></div>'}<label class="btn primary">选择／替换频道大图<input type="file" id="channel-banner-upload" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,.mp4" hidden></label><details class="optional-fields"><summary>或者：从本频道已上传的产品选一张</summary><div class="visual-picker">${settingsDraft.products.filter(p=>inCategory(p,c.id)).map(p=>`<button class="visual-choice" data-channel-product="${E(p.id)}">${media(p.channelBanner||p.hero||p.banner||image(p),`alt="" loading="lazy"`)}<span>${E(p.zh||p.en)}</span></button>`).join('')||'<p class="muted">本频道暂无产品，请先到产品图片管理上传。</p>'}</div></details></section>
@@ -521,6 +590,37 @@ async function exitInternalBrowse(button){
  }catch(err){notice(err.message)}
  finally{button.disabled=false}
 }
+let aboutWarmupScheduled=false;
+function scheduleAboutWarmup(){
+ if(aboutWarmupScheduled)return;
+ aboutWarmupScheduled=true;
+ const start=()=>{
+  if(location.hash.startsWith('#/admin')){
+   aboutWarmupScheduled=false;
+   return;
+  }
+  const options={priority:'low'};
+  fetch('/api/about',options).then(response=>{
+   if(response.ok)return response.json().then(content=>{
+    sessionStorage.setItem('landmade-about-prefetch',JSON.stringify({time:Date.now(),content}));
+   });
+  }).catch(()=>{});
+  fetch('/about/',options).then(async response=>{
+   if(!response.ok)return;
+   const template=document.createElement('template');
+   template.innerHTML=await response.text();
+   for(const node of template.content.querySelectorAll('[data-about-warm]')){
+    if(node.media&&!matchMedia(node.media).matches)continue;
+    const url=new URL(node.getAttribute('href')||node.getAttribute('src'),response.url);
+    if(url.origin===location.origin&&url.pathname.startsWith('/about/')){
+     fetch(url,options).then(resource=>resource.arrayBuffer()).catch(()=>{});
+    }
+   }
+  }).catch(()=>{});
+ };
+ if('requestIdleCallback' in window) window.requestIdleCallback(start,{timeout:1800});
+ else setTimeout(start,500);
+}
 async function route(force=false){
  let hash=location.hash||'#/';
  if(hash==='#collection')hash='#/';
@@ -572,12 +672,16 @@ async function route(force=false){
    if(parts[1]==='edit')adminEdit(parts[2]);
    else if(parts[1]==='settings'||parts[1]==='home')adminHome();
    else if(parts[1]==='channels')adminChannels();
+   else if(parts[1]==='about')await adminAbout(ver);
    else if(parts[1]==='backup')adminBackup();
    else if(parts[1]==='internal')await adminInternal(ver);
    else if(parts[1]==='password')await adminPassword();
    else adminProducts();
   }else notFound();
-  if(ver===routeVersion)window.scrollTo({top:0,left:0,behavior:'auto'});
+  if(ver===routeVersion){
+   window.scrollTo({top:0,left:0,behavior:'auto'});
+   if(!admin)scheduleAboutWarmup();
+  }
  }catch(e){
   if(ver!==routeVersion)return;
   app.innerHTML=`<main class="error">${E(e.message)}<p>请刷新页面后重试。</p><button class="btn" onclick="location.reload()">重新加载</button></main>`;

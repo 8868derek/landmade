@@ -210,8 +210,32 @@ def read_catalog_body():
 def read_state():
  body=read_catalog_body()
  state=json.loads(body);state['_revision']=hashlib.sha256(body.encode()).hexdigest();return state
+
+@lru_cache(maxsize=1)
+def default_about():
+ return json.loads((ROOT/'static/about/content.json').read_text(encoding='utf-8'))
+
+def validate_about(about):
+ def text(value,limit,required=True):
+  return isinstance(value,str) and len(value)<=limit and (not required or bool(value.strip()))
+ if not isinstance(about,dict):raise ValueError('关于我们设置不正确')
+ for key in ('brand','assets'):
+  section=about.get(key)
+  if not isinstance(section,dict) or not text(section.get('title'),40) or not text(section.get('subtitle'),80,False):
+   raise ValueError('请填写两个频道的名称，名称最多 40 字，副标题最多 80 字')
+ paragraphs=about['brand'].get('paragraphs')
+ if not isinstance(paragraphs,list) or len(paragraphs)>30 or any(not text(p,1500) for p in paragraphs):
+  raise ValueError('品牌介绍最多 30 个段落，每段最多 1500 字')
+ items=about['assets'].get('items')
+ if not isinstance(items,list) or len(items)>50 or any(
+  not isinstance(item,dict) or not text(item.get('title'),40) or not text(item.get('description'),1000)
+  for item in items
+ ):
+  raise ValueError('独家资产最多 50 项，每项需填写名称和说明')
+
 def validate(s):
  if not isinstance(s,dict) or not isinstance(s.get('products'),list) or not isinstance(s.get('categories'),list) or not isinstance(s.get('settings'),dict):raise ValueError('数据结构不完整')
+ if 'about' in s['settings']:validate_about(s['settings']['about'])
  ids=[c.get('id') for c in s['categories']]
  if len(ids)!=len(set(ids)) or not ids:raise ValueError('分类编号重复或为空')
  pids=[p.get('id') for p in s['products']]
@@ -477,6 +501,12 @@ class Handler(BaseHTTPRequestHandler):
  def do_GET(self):
   if not self.valid_host() or not self.valid_client():return self.deny_access()
   path=unquote(urlparse(self.path).path)
+  if path=='/api/about':
+   about=read_state()['settings'].get('about')
+   return self.respond(200,default_about() if about is None else about)
+  if path=='/about':
+   self.send_response(308);self.send_header('Location','/about/');self.end_headers()
+   return
   if path=='/api/network':return self.respond(200,network_info(self.server))
   if path=='/api/revision':
    admin=parse_qs(urlparse(self.path).query).get('admin')==['1']
@@ -510,14 +540,15 @@ class Handler(BaseHTTPRequestHandler):
   elif path.startswith('/uploads/'):
    base=UP;prefix='/uploads/';rel=path[len(prefix):]
   else:
-   base=ROOT/'static';prefix='/';rel='index.html' if path in ('/','/admin','/admin/') else path.lstrip('/')
+   base=ROOT/'static';prefix='/'
+   rel='about/index.html' if path=='/about/' else 'index.html' if path in ('/','/admin','/admin/') else path.lstrip('/')
   if '\x00' in rel:
    return self.respond(404,{'error':'文件不存在'})
   f=(base/rel).resolve()
   if not f.is_relative_to(base.resolve()) or not f.is_file():return self.respond(404,{'error':'文件不存在'})
   resource=prefix+f.relative_to(base.resolve()).as_posix()
   cache=None
-  if resource not in ('/index.html','/app.js','/style.css','/assets/logo.png'):
+  if resource not in ('/index.html','/app.js','/style.css','/assets/logo.png') and not resource.startswith('/about/'):
    cache=self.media_cache_policy(resource)
    if cache is None:return self.respond(404,{'error':'文件不存在'})
   return self.stream_file(f,mimetypes.guess_type(str(f))[0] or 'application/octet-stream',cache=cache)
